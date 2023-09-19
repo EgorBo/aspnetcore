@@ -18,6 +18,7 @@ using Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Infrastructure;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using Microsoft.Net.Http.Headers;
+using System.Runtime.InteropServices;
 
 namespace Microsoft.AspNetCore.Server.Kestrel.Core.Internal.Http;
 
@@ -621,6 +622,56 @@ internal abstract partial class HttpProtocol : IHttpResponseControl
         }
     }
 
+    private static Timer? timer;
+    private static readonly ThreadCounter64 totalRequests = new();
+    private static volatile bool isInited;
+
+    private static void StartCounting()
+    {
+        totalRequests.Increment();
+
+        if (isInited)
+        {
+            return;
+        }
+        isInited = true;
+
+        ulong lastTotal = 0;
+        timer = new Timer(_ =>
+            {
+                ulong total = totalRequests.Get();
+                Console.WriteLine($"RPS: {((total - lastTotal)/2):N}");
+                lastTotal = total;
+            }, null, 0, 2000);
+    }
+
+    internal sealed class ThreadCounter64
+    {
+        private readonly PaddedLong[] svalues = new PaddedLong[Environment.ProcessorCount];
+
+        public void Increment() => Interlocked.Increment(ref svalues[GetIndex()].Value);
+
+        public ulong Get()
+        {
+            var values = svalues;
+            ulong sum = 0;
+            for (int i = 0; i < values.Length; i++)
+            {
+                sum += Interlocked.Read(ref values[i].Value);
+            }
+            return sum;
+        }
+
+        private static int GetIndex() => Thread.GetCurrentProcessorId() % Environment.ProcessorCount;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 128)]
+    internal struct PaddedLong
+    {
+        [FieldOffset(0)]
+        public ulong Value;
+    }
+
     private async Task ProcessRequests<TContext>(IHttpApplication<TContext> application) where TContext : notnull
     {
         while (_keepAlive)
@@ -670,7 +721,8 @@ internal abstract partial class HttpProtocol : IHttpResponseControl
 
             try
             {
-                KestrelEventSource.Log.RequestStart(this);
+                StartCounting();
+                //KestrelEventSource.Log.RequestStart(this);
 
                 // Run the application code for this request
                 await application.ProcessRequestAsync(context);
@@ -747,7 +799,7 @@ internal abstract partial class HttpProtocol : IHttpResponseControl
                 }
                 else if (!HasResponseStarted)
                 {
-                    // If the request was aborted and no response was sent, we use status code 499 for logging                    
+                    // If the request was aborted and no response was sent, we use status code 499 for logging
                     StatusCode = StatusCodes.Status499ClientClosedRequest;
                 }
             }

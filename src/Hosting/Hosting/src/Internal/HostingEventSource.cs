@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+#pragma warning disable CA1822, IDE0044, IDE0060
+
 using System.Diagnostics.Tracing;
 using System.Runtime.CompilerServices;
 
@@ -40,29 +42,29 @@ internal sealed class HostingEventSource : EventSource
     [Event(1, Level = EventLevel.Informational)]
     public void HostStart()
     {
-        WriteEvent(1);
+        //WriteEvent(1);
     }
 
     [Event(2, Level = EventLevel.Informational)]
     public void HostStop()
     {
-        WriteEvent(2);
+        //WriteEvent(2);
     }
 
     [Event(3, Level = EventLevel.Informational)]
     public void RequestStart(string method, string path)
     {
-        Interlocked.Increment(ref _totalRequests);
-        Interlocked.Increment(ref _currentRequests);
-        WriteEvent(3, method, path);
+        //Interlocked.Increment(ref _totalRequests);
+        //Interlocked.Increment(ref _currentRequests);
+        //WriteEvent(3, method, path);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     [Event(4, Level = EventLevel.Informational)]
     public void RequestStop()
     {
-        Interlocked.Decrement(ref _currentRequests);
-        WriteEvent(4);
+        //Interlocked.Decrement(ref _currentRequests);
+        //WriteEvent(4);
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -75,7 +77,7 @@ internal sealed class HostingEventSource : EventSource
     [Event(6, Level = EventLevel.Informational)]
     public void ServerReady()
     {
-        WriteEvent(6);
+        //WriteEvent(6);
     }
 
     [NonEvent]
@@ -94,7 +96,7 @@ internal sealed class HostingEventSource : EventSource
             _requestsPerSecondCounter ??= new IncrementingPollingCounter("requests-per-second", this, () => Volatile.Read(ref _totalRequests))
             {
                 DisplayName = "Request Rate",
-                DisplayRateTimeScale = TimeSpan.FromSeconds(1)
+                DisplayRateTimeScale = TimeSpan.FromSeconds(5)
             };
 
             _totalRequestsCounter ??= new PollingCounter("total-requests", this, () => Volatile.Read(ref _totalRequests))
